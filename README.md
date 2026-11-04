@@ -4,7 +4,7 @@
 [![CodeQL](https://github.com/MikeRiveira/domain-security-checker/actions/workflows/codeql.yml/badge.svg)](https://github.com/MikeRiveira/domain-security-checker/actions/workflows/codeql.yml)
 [![Daily domain check](https://github.com/MikeRiveira/domain-security-checker/actions/workflows/daily-check.yml/badge.svg)](https://github.com/MikeRiveira/domain-security-checker/actions/workflows/daily-check.yml)
 
-**One command checks every domain your company owns for the settings that stop email spoofing and surprise outages:** MX, SPF, DKIM, DMARC, the website's SSL certificate and the domain's registration expiry. Run it on your laptop, or let GitHub Actions run it every morning for free.
+**One command checks every domain your company owns for the settings that stop email spoofing and surprise outages:** MX, SPF, DKIM, DMARC, MTA-STS, BIMI, the website's SSL certificate and the domain's registration expiry. Run it on your laptop, or let GitHub Actions run it every morning for free.
 
 ```text
 $ domaincheck --config domains.toml
@@ -14,6 +14,8 @@ demoauto.example  [PASS]
   PASS  SPF           Hard fail (-all). 2/10 lookups
   PASS  DMARC         p=reject, with reports
   PASS  DKIM          Key published for selector(s): selector1, selector2
+  PASS  MTA-STS       mode: enforce, with TLS-RPT reports
+  PASS  BIMI          Logo published and DMARC is p=reject
   PASS  SSL           demoauto.example: certificate expires 2027-03-02 (134 days)
   PASS  Registration  Expires 2028-05-14 (572 days)
 
@@ -22,6 +24,8 @@ harborkia.example  [FAIL]
   WARN  SPF           Soft fail (~all); -all is stricter. 9/10 lookups
   WARN  DMARC         p=none (monitor only, spoofed mail is still delivered), with reports
   PASS  DKIM          Key published for selector(s): selector1
+  WARN  MTA-STS       mode: testing (failures are reported but mail is still delivered); switch to enforce
+  INFO  BIMI          Not set up (optional): BIMI shows your logo next to your email in Gmail and Apple Mail
   FAIL  SSL           www.harborkia.example: certificate expires 2026-10-27 (8 days)
   PASS  Registration  Expires 2027-08-01 (286 days)
 
@@ -30,6 +34,8 @@ seaviewford.example  [FAIL]
   WARN  SPF           Domain sends no email; publish 'v=spf1 -all' to block spoofing
   FAIL  DMARC         No DMARC record: spoofed email won't be blocked or reported
   INFO  DKIM          Skipped: domain receives no email
+  INFO  MTA-STS       Skipped: domain receives no email
+  INFO  BIMI          Skipped: domain receives no email
   PASS  SSL           seaviewford.example: certificate expires 2027-01-09 (82 days)
   WARN  Registration  Expires 2026-12-01 (43 days); check auto-renew
 ```

@@ -30,7 +30,7 @@ def load_config(path: str) -> list[dict]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="domaincheck",
-        description="Check MX, SPF, DKIM, DMARC, SSL and registration expiry for your domains.",
+        description="Check MX, SPF, DKIM, DMARC, MTA-STS, BIMI, SSL and registration expiry for your domains.",
     )
     parser.add_argument("domains", nargs="*", help="domains to check (or use --config)")
     parser.add_argument("-c", "--config", help="TOML file listing domains and DKIM selectors")
