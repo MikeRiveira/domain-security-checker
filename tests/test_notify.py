@@ -91,3 +91,10 @@ def test_cli_notify_without_url_is_skipped(monkeypatch, capsys):
     monkeypatch.delenv("DOMAINCHECK_WEBHOOK_URL", raising=False)
     main(["demoauto.test", "--notify", "fail", "--fail-on", "never"])
     assert "DOMAINCHECK_WEBHOOK_URL is not set" in capsys.readouterr().err
+
+
+def test_detect_kind_checks_the_host_not_a_substring():
+    assert notify.detect_kind(SLACK_URL) == "slack"
+    assert notify.detect_kind("https://HOOKS.SLACK.COM/services/x") == "slack"
+    assert notify.detect_kind("https://evil.test/?u=hooks.slack.com") == "teams"
+    assert notify.detect_kind("https://hooks.slack.com.evil.test/x") == "teams"
