@@ -1,0 +1,75 @@
+name: "Domain & Email Security Check"
+description: "Check MX, SPF, DKIM, DMARC, MTA-STS, BIMI, SSL and domain expiry for your domains, with a report in the job summary."
+author: "Michael Riveira"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  domains:
+    description: "Domains to check, separated by spaces or new lines. Use this, config, or both."
+    required: false
+    default: ""
+  config:
+    description: "Path to a TOML file listing domains and DKIM selectors (see domains.example.toml)."
+    required: false
+    default: ""
+  format:
+    description: "Report format: markdown, text, json or csv."
+    required: false
+    default: "markdown"
+  fail-on:
+    description: "Fail the step when any check reaches this level: fail, warn or never."
+    required: false
+    default: "fail"
+  summary:
+    description: "Add the report to the job summary (true or false). Only applies to the markdown format."
+    required: false
+    default: "true"
+  python-version:
+    description: "Python version used to run the checker."
+    required: false
+    default: "3.13"
+
+outputs:
+  report-file:
+    description: "Path to the report file."
+    value: ${{ steps.check.outputs.report-file }}
+  result:
+    description: "pass when no check reached the fail-on level, otherwise fail."
+    value: ${{ steps.check.outputs.result }}
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install domaincheck
+      shell: bash
+      run: python -m pip install --quiet "$GITHUB_ACTION_PATH"
+
+    - name: Run checks
+      id: check
+      shell: bash
+      env:
+        DC_DOMAINS: ${{ inputs.domains }}
+        DC_CONFIG: ${{ inputs.config }}
+        DC_FORMAT: ${{ inputs.format }}
+        DC_FAIL_ON: ${{ inputs.fail-on }}
+        DC_SUMMARY: ${{ inputs.summary }}
+      run: |
+        set -uo pipefail
+        args=(--format "$DC_FORMAT" --fail-on "$DC_FAIL_ON")
+        if [ -n "$DC_CONFIG" ]; then args+=(--config "$DC_CONFIG"); fi
+        read -r -a domains <<< "$(echo "$DC_DOMAINS" | tr '\n' ' ')"
+        case "$DC_FORMAT" in markdown) ext=md ;; json) ext=json ;; csv) ext=csv ;; *) ext=txt ;; esac
+        report="$RUNNER_TEMP/domain-report.$ext"
+        domaincheck "${args[@]}" "${domains[@]}" > "$report"
+        code=$?
+        cat "$report"
+        if [ "$DC_SUMMARY" = "true" ] && [ "$DC_FORMAT" = "markdown" ]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
+        echo "report-file=$report" >> "$GITHUB_OUTPUT"
+        if [ "$code" -eq 0 ]; then echo "result=pass" >> "$GITHUB_OUTPUT"; else echo "result=fail" >> "$GITHUB_OUTPUT"; fi
+        exit "$code"

@@ -111,6 +111,46 @@ dkim_selectors = ["selector1", "s1"]    # add a marketing platform's selector
 
 [`daily-check.yml`](.github/workflows/daily-check.yml) runs the checker every morning and posts the Markdown report as the run's summary, with a copy saved as a downloadable file. To use it for your own domains, fork this repo, replace the domains in `domains.toml`, and enable Actions on the fork. The demo in this repo checks a few well-known public domains.
 
+## Use it as a GitHub Action in your own repo
+
+No fork needed. Add this workflow to any repository, for example as `.github/workflows/domains.yml`:
+
+```yaml
+name: Domain security
+on:
+  schedule:
+    - cron: "0 12 * * *"   # every day at 12:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7          # only needed when you use a config file
+      - uses: MikeRiveira/domain-security-checker@v1.2.0
+        with:
+          domains: |
+            demoauto.example
+            demoautoparts.example
+          fail-on: fail                    # fail, warn or never
+```
+
+The report appears in the run's summary, and the step fails when a domain fails a check, so GitHub emails you.
+
+| Input | Default | What it does |
+|---|---|---|
+| `domains` | | Domains to check, separated by spaces or new lines |
+| `config` | | Path to a TOML file with domains and DKIM selectors (see [`domains.example.toml`](domains.example.toml)) |
+| `format` | `markdown` | `markdown`, `text`, `json` or `csv` |
+| `fail-on` | `fail` | Fail the step at `fail`, at `warn`, or `never` |
+| `summary` | `true` | Add the Markdown report to the job summary |
+| `python-version` | `3.13` | Python used to run the checker |
+
+Outputs: `report-file` (path to the report, handy for `actions/upload-artifact`) and `result` (`pass` or `fail`).
+
 ## How it's built
 
 - **Python standard library plus [dnspython](https://www.dnspython.org/).** TLS checks use `ssl` with full certificate verification, and RDAP lookups use `urllib`.

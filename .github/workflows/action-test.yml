@@ -1,0 +1,30 @@
+name: Action test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the action on public domains
+        id: check
+        uses: ./
+        with:
+          domains: |
+            github.com
+            example.com
+          fail-on: never
+      - name: Check outputs
+        env:
+          REPORT: ${{ steps.check.outputs.report-file }}
+          RESULT: ${{ steps.check.outputs.result }}
+        run: |
+          test "$RESULT" = "pass"
+          grep -q "github.com" "$REPORT"
