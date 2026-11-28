@@ -130,12 +130,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7          # only needed when you use a config file
-      - uses: MikeRiveira/domain-security-checker@v1.2.0
+      - uses: MikeRiveira/domain-security-checker@v1.3.0
         with:
           domains: |
             demoauto.example
             demoautoparts.example
           fail-on: fail                    # fail, warn or never
+          webhook-url: ${{ secrets.DOMAINCHECK_WEBHOOK_URL }}   # optional Teams/Slack alert
 ```
 
 The report appears in the run's summary, and the step fails when a domain fails a check, so GitHub emails you.
@@ -147,9 +148,31 @@ The report appears in the run's summary, and the step fails when a domain fails 
 | `format` | `markdown` | `markdown`, `text`, `json` or `csv` |
 | `fail-on` | `fail` | Fail the step at `fail`, at `warn`, or `never` |
 | `summary` | `true` | Add the Markdown report to the job summary |
+| `webhook-url` | | Teams Workflows or Slack webhook URL, from a secret. When set, posts an alert to the channel |
+| `notify-on` | `fail` | Alert at `fail` or at `warn` |
+| `notify-kind` | `auto` | `auto` (Slack URLs are detected, anything else is treated as Teams), `teams` or `slack` |
 | `python-version` | `3.13` | Python used to run the checker |
 
 Outputs: `report-file` (path to the report, handy for `actions/upload-artifact`) and `result` (`pass` or `fail`).
+
+## Get alerts in Teams or Slack
+
+When a check fails, the checker can post a short alert to a channel, listing each problem with a link to the full report. It only posts when something is wrong, so a quiet channel means your domains are fine.
+
+1. **Create a webhook.**
+   - **Microsoft Teams:** in the channel, open **Workflows** and choose **Post to a channel when a webhook request is received**. Copy the URL it gives you.
+   - **Slack:** create an app with **Incoming Webhooks** turned on, add it to the channel, and copy the webhook URL.
+2. **Store it as a secret.** In your repo, go to **Settings > Secrets and variables > Actions** and add `DOMAINCHECK_WEBHOOK_URL`. Anyone with the URL can post to your channel, so never commit it.
+3. **Turn it on.** For the Action, pass `webhook-url: ${{ secrets.DOMAINCHECK_WEBHOOK_URL }}`. The daily workflow in this repo already reads the secret if it exists.
+
+From the command line, set the environment variable and add `--notify`:
+
+```bash
+export DOMAINCHECK_WEBHOOK_URL="https://..."    # from your secret store, not your shell history
+domaincheck --config domains.toml --notify fail   # or --notify warn
+```
+
+The webhook URL is never printed, even when posting fails.
 
 ## How it's built
 

@@ -18,8 +18,12 @@ jobs:
           python-version: "3.13"
       - run: pip install .
       - name: Check domains
+        env:
+          # Optional: add a DOMAINCHECK_WEBHOOK_URL secret to get a Teams or Slack alert on failures.
+          DOMAINCHECK_WEBHOOK_URL: ${{ secrets.DOMAINCHECK_WEBHOOK_URL }}
+          DOMAINCHECK_REPORT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          domaincheck --config domains.toml --format markdown --fail-on never | tee report.md
+          domaincheck --config domains.toml --format markdown --fail-on never --notify fail | tee report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:

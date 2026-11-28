@@ -1,5 +1,5 @@
 name: "Domain & Email Security Check"
-description: "Check MX, SPF, DKIM, DMARC, MTA-STS, BIMI, SSL and domain expiry for your domains, with a report in the job summary."
+description: "Check SPF, DKIM, DMARC, MX, MTA-STS, BIMI, SSL and domain expiry, with a job summary and Teams or Slack alerts."
 author: "Michael Riveira"
 branding:
   icon: "shield"
@@ -26,6 +26,18 @@ inputs:
     description: "Add the report to the job summary (true or false). Only applies to the markdown format."
     required: false
     default: "true"
+  webhook-url:
+    description: "Teams Workflows or Slack incoming webhook URL. Pass it from a repository secret, never as plain text. When set, an alert is posted if any check reaches notify-on."
+    required: false
+    default: ""
+  notify-on:
+    description: "Post an alert when any check reaches this level: fail or warn."
+    required: false
+    default: "fail"
+  notify-kind:
+    description: "Webhook type: auto (detects Slack URLs, otherwise Teams), teams or slack."
+    required: false
+    default: "auto"
   python-version:
     description: "Python version used to run the checker."
     required: false
@@ -59,10 +71,15 @@ runs:
         DC_FORMAT: ${{ inputs.format }}
         DC_FAIL_ON: ${{ inputs.fail-on }}
         DC_SUMMARY: ${{ inputs.summary }}
+        DC_NOTIFY_ON: ${{ inputs.notify-on }}
+        DC_NOTIFY_KIND: ${{ inputs.notify-kind }}
+        DOMAINCHECK_WEBHOOK_URL: ${{ inputs.webhook-url }}
+        DOMAINCHECK_REPORT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
         set -uo pipefail
         args=(--format "$DC_FORMAT" --fail-on "$DC_FAIL_ON")
         if [ -n "$DC_CONFIG" ]; then args+=(--config "$DC_CONFIG"); fi
+        if [ -n "$DOMAINCHECK_WEBHOOK_URL" ]; then args+=(--notify "$DC_NOTIFY_ON" --notify-kind "$DC_NOTIFY_KIND"); fi
         read -r -a domains <<< "$(echo "$DC_DOMAINS" | tr '\n' ' ')"
         case "$DC_FORMAT" in markdown) ext=md ;; json) ext=json ;; csv) ext=csv ;; *) ext=txt ;; esac
         report="$RUNNER_TEMP/domain-report.$ext"
