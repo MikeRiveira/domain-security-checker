@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 import sys
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 
+from . import notify
 from .checks import FAIL, SEVERITY, WARN, check_domain
 from .report import render_csv, render_json, render_markdown, render_text
 
@@ -39,6 +41,15 @@ def main(argv: list[str] | None = None) -> int:
         "--fail-on", choices=["fail", "warn", "never"], default="fail",
         help="exit non-zero when any check reaches this level (default: fail)",
     )
+    parser.add_argument(
+        "--notify", choices=["fail", "warn"],
+        help="post an alert to Teams or Slack when any check reaches this level; the webhook URL is "
+             "read from the DOMAINCHECK_WEBHOOK_URL environment variable",
+    )
+    parser.add_argument(
+        "--notify-kind", choices=["auto", "teams", "slack"], default="auto",
+        help="webhook type (default: auto, which detects Slack URLs and otherwise assumes Teams)",
+    )
     args = parser.parse_args(argv)
 
     targets = [{"domain": d.lower()} for d in args.domains]
@@ -60,6 +71,15 @@ def main(argv: list[str] | None = None) -> int:
         print(render_csv(reports), end="")
     else:
         print(render_text(reports))
+
+    if args.notify:
+        url = os.environ.get("DOMAINCHECK_WEBHOOK_URL", "").strip()
+        if url:
+            message = notify.send(reports, url, args.notify, args.notify_kind,
+                                  os.environ.get("DOMAINCHECK_REPORT_URL") or None)
+        else:
+            message = "notification skipped: DOMAINCHECK_WEBHOOK_URL is not set"
+        print(message, file=sys.stderr)
 
     if args.fail_on == "never":
         return 0
