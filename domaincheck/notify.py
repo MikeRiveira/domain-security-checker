@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Callable
 
@@ -69,7 +70,9 @@ def teams_payload(rows, total_domains: int, report_url: str | None = None) -> di
 
 
 def detect_kind(url: str) -> str:
-    return "slack" if "hooks.slack.com" in url else "teams"
+    """Slack when the URL's host is exactly hooks.slack.com, otherwise Teams."""
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    return "slack" if host == "hooks.slack.com" else "teams"
 
 
 def urllib_post(url: str, body: bytes) -> int:
