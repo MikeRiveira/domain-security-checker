@@ -25,8 +25,7 @@ def normalize_domain(value: str) -> str:
     try:
         name = name.encode("idna").decode("ascii")
     except UnicodeError:
-        # Not convertible to punycode (e.g. empty label); the hostname check below rejects it.
-        name = name
+        pass  # Not convertible to punycode (e.g. an empty label); the hostname check below rejects it.
     if not _HOSTNAME.match(name):
         raise ValueError(f"not a valid domain name: {value!r}")
     return name
