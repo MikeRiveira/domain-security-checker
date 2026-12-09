@@ -98,7 +98,10 @@ def check_mx(domain: str, mx: MxLookup = dns_mx) -> Result:
 def count_spf_lookups(domain: str, txt: TxtLookup, _seen: set[str] | None = None) -> int:
     """Count DNS-querying SPF terms, following include: and redirect=."""
     seen = _seen if _seen is not None else set()
-    if domain in seen:
+    # Once more domains have been visited than the limit allows, the record is already over
+    # it (each include:/redirect= costs one lookup), so stop querying DNS. This bounds the
+    # work a hostile or looping SPF chain can cause.
+    if domain in seen or len(seen) > SPF_LOOKUP_LIMIT:
         return 0
     seen.add(domain)
     records = _spf_records(domain, txt)
@@ -113,6 +116,8 @@ def count_spf_lookups(domain: str, txt: TxtLookup, _seen: set[str] | None = None
             count += 1 + count_spf_lookups(term.split("=", 1)[1], txt, seen)
         elif term in ("a", "mx", "ptr") or term.startswith(("a:", "a/", "mx:", "mx/", "ptr:", "exists:")):
             count += 1
+        if count > SPF_LOOKUP_LIMIT:
+            break
     return count
 
 
@@ -182,9 +187,26 @@ def check_dkim(domain: str, selectors: list[str] | None = None, txt: TxtLookup =
     return Result("DKIM", WARN, "No key at common selectors; list your selectors in the config")
 
 
+class RedirectRefused(OSError):
+    """The server answered with a redirect, which RFC 8461 forbids for MTA-STS policies."""
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RedirectRefused(f"{req.full_url} redirected to {newurl}")
+
+
+_no_redirect_opener = urllib.request.build_opener(_NoRedirect)
+
+
 def fetch_https_text(url: str, timeout: float = 10) -> str:
-    """Fetch a small text file over HTTPS with full certificate verification."""
-    with urllib.request.urlopen(url, timeout=timeout) as response:
+    """Fetch a small text file over HTTPS with full certificate verification.
+
+    Redirects are refused: an MTA-STS policy must be served from the exact URL (RFC 8461 3.3),
+    and following them would let the check be pointed at any host."""
+    if not url.lower().startswith("https://"):
+        raise ValueError("only https:// URLs are fetched")
+    with _no_redirect_opener.open(url, timeout=timeout) as response:
         return response.read(65536).decode("utf-8", "replace")
 
 

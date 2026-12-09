@@ -98,3 +98,11 @@ def test_detect_kind_checks_the_host_not_a_substring():
     assert notify.detect_kind("https://HOOKS.SLACK.COM/services/x") == "slack"
     assert notify.detect_kind("https://evil.test/?u=hooks.slack.com") == "teams"
     assert notify.detect_kind("https://hooks.slack.com.evil.test/x") == "teams"
+
+
+def test_slack_text_escapes_angle_brackets_and_ampersands():
+    rows = [("example.com", "BIMI", WARN, "Logo <!channel> & <https://evil.test|click>")]
+    text = notify.slack_payload(rows, 1, report_url="https://github.com/x/y/actions/runs/1")["text"]
+    assert "<!channel>" not in text and "<https://evil.test" not in text
+    assert "&lt;!channel&gt; &amp; &lt;https://evil.test|click&gt;" in text
+    assert text.endswith("<https://github.com/x/y/actions/runs/1|Full report>")

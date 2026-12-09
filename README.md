@@ -130,7 +130,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7          # only needed when you use a config file
-      - uses: MikeRiveira/domain-security-checker@v1.3.0
+      - uses: MikeRiveira/domain-security-checker@v1.3.1
         with:
           domains: |
             demoauto.example

@@ -48,8 +48,14 @@ def _lines(rows: list[tuple[str, str, str, str]]) -> list[str]:
     return lines
 
 
+def _slack_escape(text: str) -> str:
+    """Slack treats <...> as links and mentions, so escape text that comes from DNS records."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def slack_payload(rows, total_domains: int, report_url: str | None = None) -> dict:
-    text = f"*{_headline(rows, total_domains)}*\n" + "\n".join(f"• {line}" for line in _lines(rows))
+    text = f"*{_slack_escape(_headline(rows, total_domains))}*\n" + "\n".join(
+        f"• {_slack_escape(line)}" for line in _lines(rows))
     if report_url:
         text += f"\n<{report_url}|Full report>"
     return {"text": text}

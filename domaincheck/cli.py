@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import os
+import re
 import sys
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
@@ -12,6 +13,22 @@ from concurrent.futures import ThreadPoolExecutor
 from . import notify
 from .checks import FAIL, SEVERITY, WARN, check_domain
 from .report import render_csv, render_json, render_markdown, render_text
+
+
+_HOSTNAME = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$")
+
+
+def normalize_domain(value: str) -> str:
+    """Lowercase, drop a trailing dot, convert IDNs to punycode, and reject anything that
+    isn't a plain hostname (no URLs, paths, ports, spaces or wildcards)."""
+    name = str(value).strip().lower().rstrip(".")
+    try:
+        name = name.encode("idna").decode("ascii")
+    except UnicodeError:
+        pass  # Not convertible to punycode (e.g. an empty label); the hostname check below rejects it.
+    if not _HOSTNAME.match(name):
+        raise ValueError(f"not a valid domain name: {value!r}")
+    return name
 
 
 def load_config(path: str) -> list[dict]:
@@ -22,9 +39,9 @@ def load_config(path: str) -> list[dict]:
     domains = []
     for entry in config.get("domain", []):
         domains.append({
-            "domain": entry["name"].strip().lower(),
+            "domain": normalize_domain(entry["name"]),
             "dkim_selectors": entry.get("dkim_selectors", defaults.get("dkim_selectors")),
-            "https_host": entry.get("https_host"),
+            "https_host": normalize_domain(entry["https_host"]) if entry.get("https_host") else None,
         })
     return domains
 
@@ -52,9 +69,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    targets = [{"domain": d.lower()} for d in args.domains]
-    if args.config:
-        targets += load_config(args.config)
+    try:
+        targets = [{"domain": normalize_domain(d)} for d in args.domains]
+        if args.config:
+            targets += load_config(args.config)
+    except (ValueError, KeyError) as e:
+        parser.error(f"{e}" if isinstance(e, ValueError) else f"config entry is missing {e}")
     if not targets:
         parser.error("give at least one domain or --config")
 

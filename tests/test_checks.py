@@ -292,3 +292,41 @@ def test_dns_failure_is_reported_not_treated_as_missing():
         raise dns.resolver.NoNameservers()
     r = checks._guarded("SPF", broken, "d.test")
     assert r.status == WARN and "DNS lookup failed" in r.detail
+
+
+def test_spf_lookup_counting_stops_past_the_limit():
+    queried = []
+
+    def chain(name):
+        queried.append(name)
+        n = int(name.split(".")[0][1:]) if name.startswith("d") else 0
+        return [f"v=spf1 include:d{n + 1}.test -all"]
+
+    assert checks.count_spf_lookups("example.test", chain) > checks.SPF_LOOKUP_LIMIT
+    assert len(queried) <= checks.SPF_LOOKUP_LIMIT + 2
+
+
+def test_mta_sts_fetch_refuses_redirects_and_plain_http():
+    import pytest
+    with pytest.raises(ValueError):
+        checks.fetch_https_text("http://mta-sts.example.test/.well-known/mta-sts.txt")
+    handler = checks._NoRedirect()
+
+    class Req:
+        full_url = "https://mta-sts.example.test/.well-known/mta-sts.txt"
+
+    with pytest.raises(checks.RedirectRefused):
+        handler.redirect_request(Req(), None, 302, "Found", {}, "https://elsewhere.test/")
+
+
+def test_invalid_domains_are_rejected(capsys):
+    import pytest
+    from domaincheck.cli import normalize_domain
+    assert normalize_domain(" Example.COM. ") == "example.com"
+    assert normalize_domain("bücher.example") == "xn--bcher-kva.example"
+    for bad in ["https://example.com", "example.com/path", "a b.com", "example", "*.example.com", "-x.com", ""]:
+        with pytest.raises(ValueError):
+            normalize_domain(bad)
+    with pytest.raises(SystemExit):
+        main(["example.com/../x"])
+    assert "not a valid domain name" in capsys.readouterr().err
